@@ -26,6 +26,9 @@ if (Test-Path $EnvFile) {
 $OllamaBase = "http://127.0.0.1:11434"
 $LlmModel = if ($env:OLLAMA_LLM_MODEL) { $env:OLLAMA_LLM_MODEL } else { "llama3.2" }
 $EmbedModel = if ($env:OLLAMA_EMBEDDING_MODEL) { $env:OLLAMA_EMBEDDING_MODEL } else { "nomic-embed-text" }
+if (-not $NgrokDomain -and $env:NGROK_DOMAIN) {
+    $NgrokDomain = $env:NGROK_DOMAIN
+}
 
 function Test-Ollama {
     try {

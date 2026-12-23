@@ -254,12 +254,14 @@ You can host the Streamlit UI publicly (for example on Railway using `Dockerfile
    - Claim your free static domain in the ngrok dashboard (for example `your-name.ngrok-free.app` or `your-name.ngrok-free.dev`).
    - Put `https://your-name.ngrok-free.app` in Railway → **Variables** → `OLLAMA_HOST` **once**.
 
-3. **Whenever you want users to access your Ollama, run:**
-   ```powershell
-   cd d:\repo-mentor
-   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1 -NgrokDomain https://your-name.ngrok-free.app
-   ```
-   *(Passing just `your-name.ngrok-free.app` without `https://` works too.)*
+3. **Whenever you want users to access your Ollama:**
+   - Add `NGROK_DOMAIN=your-name.ngrok-free.dev` to your local `.env` once.
+   - Double-click **`Start-Ollama.bat`** in the project folder *(no command to remember!)* — or run:
+     ```powershell
+     cd d:\repo-mentor
+     powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1
+     ```
+   *(Passing `-NgrokDomain https://your-name.ngrok-free.app` on the command line also works and overrides `.env`.)*
 
    Keep this PowerShell window open while users use the app. Press `Ctrl+C` (or close it) to take your Ollama offline cleanly — the live site automatically shows **AI Offline**, and already-indexed repos can still use the **Quiz**.
 
