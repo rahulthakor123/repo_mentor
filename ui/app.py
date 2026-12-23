@@ -64,6 +64,10 @@ def show_ai_status() -> dict | None:
             "Ask the owner to start Ollama and the tunnel, then click Refresh status. "
             "Already-indexed repos can still use the Quiz."
         )
+        st.caption(
+            "Want to use your own PC? "
+            "[Run Repo Mentor with your own local Ollama](https://github.com/rahulthakor123/repo_mentor#use-your-own-local-ollama)."
+        )
     if st.button("Refresh status", use_container_width=True):
         cached_ollama_status.clear()
         st.rerun()

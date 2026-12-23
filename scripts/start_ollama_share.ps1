@@ -81,17 +81,21 @@ try {
     $ngrok = Get-Command ngrok -ErrorAction SilentlyContinue
 
     if ($NgrokDomain -and $ngrok) {
-        Write-Host "`nStarting ngrok static domain tunnel: https://$NgrokDomain" -ForegroundColor Cyan
-        Write-Host "Set Railway OLLAMA_HOST=https://$NgrokDomain (only needed once!)" -ForegroundColor Yellow
-        & ngrok http --url=$NgrokDomain $ProxyPort
+        $ngrokUrl = $NgrokDomain.Trim().TrimEnd("/")
+        if ($ngrokUrl -notmatch '^https?://') {
+            $ngrokUrl = "https://$ngrokUrl"
+        }
+        Write-Host "`nStarting ngrok static URL tunnel: $ngrokUrl" -ForegroundColor Cyan
+        Write-Host "Set Railway OLLAMA_HOST=$ngrokUrl (only needed once!)" -ForegroundColor Yellow
+        & ngrok http $ProxyPort --url $ngrokUrl
+    } elseif ($ngrok) {
+        Write-Host "`nStarting ngrok tunnel to http://127.0.0.1:$ProxyPort ..." -ForegroundColor Cyan
+        Write-Host "Copy the https://*.ngrok-free.app (or .dev) URL printed below into Railway variable OLLAMA_HOST." -ForegroundColor Yellow
+        & ngrok http $ProxyPort
     } elseif ($cloudflared) {
         Write-Host "`nStarting Cloudflare Quick Tunnel to http://127.0.0.1:$ProxyPort ..." -ForegroundColor Cyan
         Write-Host "Copy the https://*.trycloudflare.com URL printed below into Railway variable OLLAMA_HOST." -ForegroundColor Yellow
         & cloudflared tunnel --url "http://127.0.0.1:$ProxyPort"
-    } elseif ($ngrok) {
-        Write-Host "`nStarting ngrok tunnel to http://127.0.0.1:$ProxyPort ..." -ForegroundColor Cyan
-        Write-Host "Copy the https://*.ngrok-free.app URL printed below into Railway variable OLLAMA_HOST." -ForegroundColor Yellow
-        & ngrok http $ProxyPort
     } else {
         Write-Host "`nNo tunnel tool found. Safe Ollama proxy is running at http://127.0.0.1:$ProxyPort" -ForegroundColor Yellow
         Write-Host "Install one of these (one-time) and re-run this script:" -ForegroundColor White

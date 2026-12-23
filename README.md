@@ -10,6 +10,9 @@ Paste a public GitHub repo and learn it step by step. Repo Mentor clones the rep
 
 It runs fully locally with [Ollama](https://ollama.com), so it costs nothing, and the model can be switched to Claude by changing one line in `.env`.
 
+**Live hosted demo:** https://web-production-62e11161.up.railway.app  
+*(Works whenever the host's Ollama tunnel is online. If it shows **AI Offline**, follow [Use your own local Ollama](#use-your-own-local-ollama) below to run it directly on your own computer for free.)*
+
 ## Design idea
 
 Small local models make things up. So wherever a fact can be computed, **code computes it and the model only explains it**:
@@ -147,41 +150,131 @@ The 13 tests cover the file filters, the requirements parser, run-command detect
 - There is no re-index button. To refresh a repo, delete its folder in `data\repos` and its files in `data\indexes`.
 - The sentences written by the model are not fact-checked. A 3B model can still guess, for example about what a file is for.
 
-## Deploy & share with your local Ollama
+## Use your own local Ollama
 
-You can deploy the Streamlit UI publicly (for example on Railway with `Dockerfile`) while keeping Ollama running on your own PC:
+If the hosted demo is offline (or you want private, fast, unlimited usage on your own PC), run Repo Mentor directly against your own Ollama in a few minutes.
 
-1. **Deploy the app** with these environment variables:
-   - `LLM_PROVIDER=ollama`
-   - `EMBEDDING_PROVIDER=ollama`
-   - `OLLAMA_HOST=<your public tunnel URL>`
-   - `OLLAMA_API_KEY=<long random secret>` (recommended — must match your local `.env`)
-   - `DEMO_PASSWORD=<optional password>` (leave unset for open access)
-   - Healthcheck path: `/_stcore/health`
+### Prerequisites
+- Python **3.10+** and Git
+- [Ollama](https://ollama.com/download) installed and running
 
-2. **Install a tunnel tool once on Windows:**
-   - Free, no account (URL changes each restart): `winget install Cloudflare.cloudflared`
-   - Free, permanent URL: `winget install Ngrok.Ngrok` (claim your free static domain in ngrok)
+### 1. Pull the required models
 
-3. **Start Ollama + safe proxy + tunnel:**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1
-   ```
-   Or with an ngrok static domain:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1 -NgrokDomain your-name.ngrok-free.app
-   ```
+```bash
+ollama pull llama3.2
+ollama pull nomic-embed-text
+```
 
-The local proxy (`scripts/ollama_proxy.py`) only allows `/api/tags`, `/api/chat`, `/api/embed`, and `/api/embeddings` (blocking `/api/pull`, `/api/delete`, etc.) and enforces `OLLAMA_API_KEY` when set.
+### 2. Clone and run
 
-When your PC/Ollama is off, the deployed app shows **AI Offline** cleanly instead of crashing; already-indexed repos can still use the **Quiz**.
-
-### Docker Compose (optional local self-hosting)
+**Windows (PowerShell):**
 
 ```powershell
-docker compose up --build
+git clone https://github.com/rahulthakor123/repo_mentor.git
+cd repo_mentor
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e .
+Copy-Item .env.example .env
+python -m streamlit run ui/app.py
 ```
-Add `--profile local-ollama` if you also want Ollama to run inside Docker instead of on your host machine.
+
+If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` first.
+
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/rahulthakor123/repo_mentor.git
+cd repo_mentor
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e .
+cp .env.example .env
+python3 -m streamlit run ui/app.py
+```
+
+### 3. Open the app
+Open the local URL printed in your terminal (usually `http://localhost:8501`). The sidebar should show **AI Online (Ollama connected)**. Paste any public GitHub repo URL and click **Index repo**.
+
+### Optional: run with Docker Compose
+
+- Using Ollama installed on your computer:
+  ```bash
+  docker compose up --build
+  ```
+- Running Ollama inside Docker too:
+  ```bash
+  docker compose --profile local-ollama up --build
+  docker compose exec ollama ollama pull llama3.2
+  docker compose exec ollama ollama pull nomic-embed-text
+  ```
+
+### Using a different Ollama model
+Edit `.env` to pick any model you have pulled locally:
+
+```env
+OLLAMA_HOST=http://127.0.0.1:11434
+OLLAMA_LLM_MODEL=llama3.2
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+```
+
+If you change `OLLAMA_EMBEDDING_MODEL`, re-index your repos (the app automatically creates a separate index tag per embedding model).
+
+### Troubleshooting
+- **Sidebar says `AI Offline`:** Make sure Ollama is running (`ollama serve` or open the Ollama desktop app) and `OLLAMA_HOST` is `http://127.0.0.1:11434` (avoid `localhost` on Windows, which can hang).
+- **Missing model warning:** Run `ollama pull llama3.2` and `ollama pull nomic-embed-text`, then click **Refresh status**.
+- **Slow first answer:** The first request loads `llama3.2` into memory (can take 30–90 seconds on CPU). Subsequent questions are much faster while Ollama keeps it loaded.
+- **Note about `OLLAMA_API_KEY`:** Leave it commented out when using your own local Ollama directly.
+
+## Deploy & share with your local Ollama (for host/owner)
+
+You can host the Streamlit UI publicly (for example on Railway using `Dockerfile`) while keeping Ollama on your own PC. Whenever you start your Ollama tunnel, visitors on the live link can use your Ollama automatically.
+
+### Required Railway environment variables
+- `LLM_PROVIDER=ollama`
+- `EMBEDDING_PROVIDER=ollama`
+- `OLLAMA_HOST=https://your-static-name.ngrok-free.app` (your permanent tunnel URL)
+- `OLLAMA_API_KEY=<long random secret>` (recommended — must match your local `.env`)
+- `DEMO_PASSWORD=<optional password>` (leave unset for open access)
+- Healthcheck path: `/_stcore/health`
+
+### Recommended: ngrok permanent static URL (set Railway once)
+
+1. **Install ngrok (one-time on Windows):**
+   ```powershell
+   winget install Ngrok.Ngrok
+   ```
+   Close and reopen PowerShell after installing.
+
+2. **Connect your free ngrok account and static domain:**
+   - Sign up at [ngrok.com](https://ngrok.com), copy your authtoken, and run:
+     ```powershell
+     ngrok config add-authtoken YOUR_TOKEN
+     ```
+   - Claim your free static domain in the ngrok dashboard (for example `your-name.ngrok-free.app` or `your-name.ngrok-free.dev`).
+   - Put `https://your-name.ngrok-free.app` in Railway → **Variables** → `OLLAMA_HOST` **once**.
+
+3. **Whenever you want users to access your Ollama, run:**
+   ```powershell
+   cd d:\repo-mentor
+   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1 -NgrokDomain https://your-name.ngrok-free.app
+   ```
+   *(Passing just `your-name.ngrok-free.app` without `https://` works too.)*
+
+   Keep this PowerShell window open while users use the app. Press `Ctrl+C` (or close it) to take your Ollama offline cleanly — the live site automatically shows **AI Offline**, and already-indexed repos can still use the **Quiz**.
+
+### Security built into the tunnel script
+[scripts/start_ollama_share.ps1](scripts/start_ollama_share.ps1) starts Ollama (if stopped), checks that your models are pulled, launches the safe local proxy [scripts/ollama_proxy.py](scripts/ollama_proxy.py) on `127.0.0.1:11435`, and opens the tunnel to that proxy instead of raw Ollama:
+- Only allows `GET /health`, `GET /api/tags`, `POST /api/chat`, `POST /api/embed`, and `POST /api/embeddings`
+- Blocks model-management endpoints (`/api/pull`, `/api/delete`, `/api/create`, `/api/push`, etc.)
+- Enforces `Authorization: Bearer <OLLAMA_API_KEY>` when `OLLAMA_API_KEY` is set
+
+### Alternative: Cloudflare Quick Tunnel (no account, URL changes each restart)
+```powershell
+winget install Cloudflare.cloudflared
+powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1
+```
+Copy the printed `https://*.trycloudflare.com` URL into Railway's `OLLAMA_HOST` each time you restart it.
 
 ## Project layout
 
