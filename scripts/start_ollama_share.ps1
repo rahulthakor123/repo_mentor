@@ -81,13 +81,16 @@ try {
     $ngrok = Get-Command ngrok -ErrorAction SilentlyContinue
 
     if ($NgrokDomain -and $ngrok) {
-        $ngrokUrl = $NgrokDomain.Trim().TrimEnd("/")
-        if ($ngrokUrl -notmatch '^https?://') {
-            $ngrokUrl = "https://$ngrokUrl"
-        }
+        $ngrokHost = $NgrokDomain.Trim() -replace '^https?://', '' -replace '/.*$', ''
+        $ngrokUrl = "https://$ngrokHost"
+        $ngrokHelp = (& ngrok http --help 2>&1) -join "`n"
         Write-Host "`nStarting ngrok static URL tunnel: $ngrokUrl" -ForegroundColor Cyan
         Write-Host "Set Railway OLLAMA_HOST=$ngrokUrl (only needed once!)" -ForegroundColor Yellow
-        & ngrok http $ProxyPort --url $ngrokUrl
+        if ($ngrokHelp -match '--url\b') {
+            & ngrok http $ProxyPort --url $ngrokUrl
+        } else {
+            & ngrok http "--domain=$ngrokHost" $ProxyPort
+        }
     } elseif ($ngrok) {
         Write-Host "`nStarting ngrok tunnel to http://127.0.0.1:$ProxyPort ..." -ForegroundColor Cyan
         Write-Host "Copy the https://*.ngrok-free.app (or .dev) URL printed below into Railway variable OLLAMA_HOST." -ForegroundColor Yellow
