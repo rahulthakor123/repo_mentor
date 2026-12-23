@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,8 @@ class NumpyStore(VectorStore):
         return Path(base + ".npy").exists() and Path(base + ".json").exists()
 
     def add(self, repo_id, chunks, on_progress=None):
+        if not chunks:
+            raise ValueError("No readable source files found in this repository.")
         vectors = []
         for i in range(0, len(chunks), BATCH):
             batch = chunks[i:i + BATCH]
@@ -37,15 +40,20 @@ class NumpyStore(VectorStore):
         matrix /= np.linalg.norm(matrix, axis=1, keepdims=True) + 1e-10
 
         base = self._base(repo_id)
-        # saved only at the end, so an interrupted run is never treated as a finished index
-        np.save(base + ".npy", matrix)
-        Path(base + ".json").write_text(
+        tmp_npy = Path(base + ".npy.tmp")
+        tmp_json = Path(base + ".json.tmp")
+        # saved atomically at the end, so an interrupted run is never treated as a finished index
+        with tmp_npy.open("wb") as fh:
+            np.save(fh, matrix)
+        tmp_json.write_text(
             json.dumps({
                 "texts": [c.text for c in chunks],
                 "metadatas": [c.metadata for c in chunks],
             }),
             encoding="utf-8",
         )
+        os.replace(tmp_npy, base + ".npy")
+        os.replace(tmp_json, base + ".json")
         self._cache.pop(repo_id, None)
 
     def _load(self, repo_id: str):

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Ollama
     ollama_host: str = "http://127.0.0.1:11434"
+    ollama_api_key: str = ""
     ollama_llm_model: str = "llama3.2"
     ollama_embedding_model: str = "nomic-embed-text"
     ollama_num_ctx: int = 8192

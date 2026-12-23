@@ -147,6 +147,42 @@ The 13 tests cover the file filters, the requirements parser, run-command detect
 - There is no re-index button. To refresh a repo, delete its folder in `data\repos` and its files in `data\indexes`.
 - The sentences written by the model are not fact-checked. A 3B model can still guess, for example about what a file is for.
 
+## Deploy & share with your local Ollama
+
+You can deploy the Streamlit UI publicly (for example on Railway with `Dockerfile`) while keeping Ollama running on your own PC:
+
+1. **Deploy the app** with these environment variables:
+   - `LLM_PROVIDER=ollama`
+   - `EMBEDDING_PROVIDER=ollama`
+   - `OLLAMA_HOST=<your public tunnel URL>`
+   - `OLLAMA_API_KEY=<long random secret>` (recommended — must match your local `.env`)
+   - `DEMO_PASSWORD=<optional password>` (leave unset for open access)
+   - Healthcheck path: `/_stcore/health`
+
+2. **Install a tunnel tool once on Windows:**
+   - Free, no account (URL changes each restart): `winget install Cloudflare.cloudflared`
+   - Free, permanent URL: `winget install Ngrok.Ngrok` (claim your free static domain in ngrok)
+
+3. **Start Ollama + safe proxy + tunnel:**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1
+   ```
+   Or with an ngrok static domain:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\start_ollama_share.ps1 -NgrokDomain your-name.ngrok-free.app
+   ```
+
+The local proxy (`scripts/ollama_proxy.py`) only allows `/api/tags`, `/api/chat`, `/api/embed`, and `/api/embeddings` (blocking `/api/pull`, `/api/delete`, etc.) and enforces `OLLAMA_API_KEY` when set.
+
+When your PC/Ollama is off, the deployed app shows **AI Offline** cleanly instead of crashing; already-indexed repos can still use the **Quiz**.
+
+### Docker Compose (optional local self-hosting)
+
+```powershell
+docker compose up --build
+```
+Add `--profile local-ollama` if you also want Ollama to run inside Docker instead of on your host machine.
+
 ## Project layout
 
 ```

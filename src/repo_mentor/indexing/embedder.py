@@ -11,8 +11,8 @@ class Embedder(ABC):
 
 class OllamaEmbedder(Embedder):
     def __init__(self):
-        import ollama
-        self.client = ollama.Client(host=settings.ollama_host, timeout=120)
+        from repo_mentor.llm.ollama_client import make_ollama_client
+        self.client = make_ollama_client(timeout=120)
         self.model_name = settings.ollama_embedding_model
 
     def embed(self, texts, kind="document"):
