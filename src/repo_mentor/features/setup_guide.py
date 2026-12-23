@@ -31,6 +31,24 @@ KNOWN = {
     "itsdangerous": "Helps sign data safely, for example session cookies.",
     "click": "Builds command-line tools in Python.",
     "pytest-flask": "Fixtures and helpers for testing Flask apps with pytest.",
+    "express": "A minimal web framework for building APIs and servers in Node.js.",
+    "cors": "Middleware that allows cross-origin requests between a frontend and backend.",
+    "mongoose": "An object modeling library for connecting Node.js apps to MongoDB.",
+    "dotenv": "Loads environment variables from a `.env` file into `process.env`.",
+    "socket.io": "Adds real-time bidirectional WebSocket communication to Node.js servers.",
+    "socket.io-client": "Client library for connecting to a Socket.IO server from the browser or Node.js.",
+    "axios": "A promise-based HTTP client for making API requests.",
+    "vite": "A fast frontend build tool and dev server.",
+    "react": "A JavaScript library for building user interfaces with components.",
+    "react-dom": "Renders React components into the browser DOM.",
+    "jest": "A JavaScript testing framework.",
+    "nodemon": "Automatically restarts a Node.js server when source files change.",
+    "jsonwebtoken": "Creates and verifies JSON Web Tokens (JWT) in Node.js.",
+    "bcryptjs": "Hashes and verifies passwords securely in JavaScript.",
+    "tailwindcss": "A utility-first CSS framework for rapid UI styling.",
+    "postcss": "A tool for transforming CSS with plugins (commonly used with Tailwind CSS).",
+    "eslint": "A linter that catches code issues and style problems in JavaScript/TypeScript.",
+    "prisma": "A modern ORM for working with SQL databases in Node.js/TypeScript.",
 }
 
 
@@ -85,9 +103,88 @@ class SetupGuideFeature(Feature):
             steps.append(("Run the project", f"```powershell\n{f.run_cmd}\n```{extra}"))
         return steps
 
+    def _generate_multi(self, f, url, repo_dir, level):
+        langs = {sp["language"] for sp in f.subprojects}
+        kind = "multi-language" if len(langs) > 1 else ("Node.js" if "node" in langs else "Python")
+        yield (
+            f"**Setup guide for `{repo_dir}`** ({kind} monorepo — "
+            f"**{len(f.subprojects)} subprojects** detected)\n\n"
+        )
+
+        tools = ["Git"]
+        if "node" in langs:
+            tools.append("Node.js (LTS)")
+        if "python" in langs:
+            tools.append("Python 3")
+        checks = ["git --version"]
+        if "node" in langs:
+            checks.append("node --version")
+        if "python" in langs:
+            checks.append("python --version")
+        yield f"### 1. Install the tools\nYou need {', '.join(tools)}. Check them:\n```powershell\n" + "\n".join(checks) + "\n```\n\n"
+
+        clone = f"git clone {url}\n" if url else "git clone <repo-url>\n"
+        yield f"### 2. Get the code\n```powershell\n{clone}cd {repo_dir}\n```\n\n"
+
+        yield "### 3. Subprojects at a glance\n\n| Folder | Stack | Install | Run |\n|---|---|---|---|\n"
+        for sp in f.subprojects:
+            stack = "Node.js" if sp["language"] == "node" else "Python"
+            yield f"| `{sp['path']}` | {stack} | `{sp['install_cmd'] or '-'}` | `{sp['run_cmd'] or '-'}` |\n"
+        yield "\n"
+
+        yield "### 4. Run a subproject (example commands)\n"
+        for sp in f.subprojects[:6]:
+            lines = [f"cd {sp['path']}"]
+            if sp["language"] == "python":
+                lines.append("python -m venv .venv")
+                lines.append(".venv\\Scripts\\Activate.ps1")
+            if sp["install_cmd"]:
+                lines.append(sp["install_cmd"])
+            if sp["run_cmd"]:
+                lines.append(sp["run_cmd"])
+            block = "\n".join(lines)
+            env_note = ""
+            if sp["env_vars"]:
+                names = ", ".join(f"`{v}`" for v in sp["env_vars"])
+                env_note = f"\nEnv variables used: {names}\n"
+            yield f"**`{sp['path']}`**\n```powershell\n{block}\n```{env_note}\n"
+        if len(f.subprojects) > 6:
+            yield f"_...and {len(f.subprojects) - 6} more subproject(s) listed in the table above._\n\n"
+
+        yield from self._packages_section(f.packages, level)
+        if f.notes:
+            yield "### Heads up\n" + "\n".join(f"- {n}" for n in f.notes)
+
+    def _packages_section(self, packages, level):
+        if not packages:
+            return
+        shown = packages[:15]
+        yield "### What the libraries do\n"
+        unknown = []
+        for p in shown:
+            desc = KNOWN.get(p.lower().replace("_", "-"))
+            if desc:
+                yield f"- `{p}`: {desc}\n"
+            else:
+                unknown.append(p)
+        if unknown:
+            user = "Packages:\n" + "\n".join(f"- {p}" for p in unknown)
+            text = self.llm.generate(load_prompt("setup_guide", level), user)
+            for line in text.splitlines():
+                line = line.strip()
+                if line.startswith(("-", "*")):
+                    yield "- " + line.lstrip("-* ").strip() + "\n"
+        if len(packages) > 15:
+            yield f"\n- ...and {len(packages) - 15} more in the dependency file(s)."
+        yield "\n\n"
+
     def _generate(self, repo_id, url, level):
         f = self.facts_fn(repo_id)
         repo_dir = url.rstrip("/").split("/")[-1] if url else repo_id.split("__", 1)[-1]
+
+        if f.subprojects:
+            yield from self._generate_multi(f, url, repo_dir, level)
+            return
 
         if f.language == "unknown":
             yield "I couldn't work out how to run this repo.\n\n" + "\n".join(f"- {n}" for n in f.notes)
@@ -97,26 +194,7 @@ class SetupGuideFeature(Feature):
         for i, (title, body) in enumerate(self._steps(f, url, repo_dir), 1):
             yield f"### {i}. {title}\n{body}\n\n"
 
-        if f.packages:
-            shown = f.packages[:15]
-            yield "### What the libraries do\n"
-            unknown = []
-            for p in shown:
-                desc = KNOWN.get(p.lower().replace("_", "-"))
-                if desc:
-                    yield f"- `{p}`: {desc}\n"
-                else:
-                    unknown.append(p)
-            if unknown:
-                user = "Packages:\n" + "\n".join(f"- {p}" for p in unknown)
-                text = self.llm.generate(load_prompt("setup_guide", level), user)
-                for line in text.splitlines():
-                    line = line.strip()
-                    if line.startswith(("-", "*")):
-                        yield "- " + line.lstrip("-* ").strip() + "\n"
-            if len(f.packages) > 15:
-                yield f"\n- ...and {len(f.packages) - 15} more in the dependency file."
-            yield "\n\n"
+        yield from self._packages_section(f.packages, level)
 
         if f.notes:
             yield "### Heads up\n" + "\n".join(f"- {n}" for n in f.notes)

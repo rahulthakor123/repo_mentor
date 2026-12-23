@@ -4,7 +4,6 @@ import os
 import re
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from repo_mentor.config import settings
 from repo_mentor.ingestion.cloner import clean_github_url, parse_github_url
@@ -460,7 +459,9 @@ def cached_repo_meta(repo_id: str) -> dict:
     return {
         "language": facts.language or "unknown",
         "packages": len(facts.packages),
-        "py_files": arch["total"],
+        "subprojects": len(facts.subprojects),
+        "source_files": arch["total"],
+        "arch_lang": arch.get("language", "unknown"),
         "routes": len(arch["routes"]),
     }
 
@@ -605,7 +606,7 @@ def render_mermaid(code: str):
 </body>
 </html>"""
     with st.container(border=True):
-        components.html(page, height=500, scrolling=True)
+        st.iframe(page, height=500)
     with st.expander("View Mermaid source"):
         st.code(code, language="mermaid")
 
@@ -716,13 +717,17 @@ def render_repo_header(repo_id: str, clean_url: str, level: str):
         display_name = repo_id.replace("__", "/")
 
     meta = cached_repo_meta(repo_id)
-    lang = meta["language"].capitalize() if meta["language"] != "unknown" else "Code"
+    lang_map = {"python": "Python", "node": "Node.js", "multi": "Multi-project"}
+    lang = lang_map.get(meta["language"], "Code")
     pills = [
         f'<span class="rm-pill rm-pill-accent">{html.escape(level.capitalize())} mode</span>',
         f'<span class="rm-pill">{html.escape(lang)}</span>',
     ]
-    if meta["py_files"] > 0:
-        pills.append(f'<span class="rm-pill">{meta["py_files"]} Python files</span>')
+    if meta["subprojects"] > 0:
+        pills.append(f'<span class="rm-pill">{meta["subprojects"]} subprojects</span>')
+    if meta["source_files"] > 0:
+        sf_label = "JS/TS files" if meta["arch_lang"] == "javascript" else "Python files"
+        pills.append(f'<span class="rm-pill">{meta["source_files"]} {sf_label}</span>')
     if meta["routes"] > 0:
         pills.append(f'<span class="rm-pill">{meta["routes"]} routes</span>')
     if meta["packages"] > 0:
@@ -989,7 +994,7 @@ elif mode == MODES[4]:
         st.session_state["quiz"] = qs
 
     if not qs["questions"]:
-        st.warning("This repo doesn't have enough Python files (at least 4) to build a quiz.")
+        st.warning("This repo doesn't have enough source files (at least 4) to build a quiz.")
     else:
         picked = []
         for i, q in enumerate(qs["questions"], 1):

@@ -32,17 +32,28 @@ class ArchitectureMapFeature(Feature):
     def _build(self, repo_id, level):
         arch = self.arch_fn(repo_id)
         if not arch["nodes"]:
-            yield "I couldn't find Python source files to map. This feature only reads Python imports for now."
+            yield "I couldn't find Python or JavaScript/TypeScript source files to map yet."
             return
 
         shown = len(visible_edges(arch))
-        yield ("**How the files connect.** An arrow `A --> B` means A imports B. "
-               f"To keep the picture readable, {shown} of {len(arch['edges'])} import links are drawn: "
-               "a link is hidden when A already reaches B through another file.\n\n")
+        lang_label = "JavaScript/TypeScript" if arch.get("language") == "javascript" else "Python"
+        if arch["edges"]:
+            yield (
+                f"**How the files connect ({lang_label}).** An arrow `A --> B` means A imports B. "
+                f"To keep the picture readable, {shown} of {len(arch['edges'])} import links are drawn: "
+                "a link is hidden when A already reaches B through another file.\n\n"
+            )
+        else:
+            yield (
+                f"**Key {lang_label} source files.** "
+                "These files don't have local relative imports connecting them (they mainly import external packages or live in separate subprojects).\n\n"
+            )
         yield f"```mermaid\n{to_mermaid(arch)}\n```\n\n"
         if arch["total"] > len(arch["nodes"]):
-            yield (f"_Showing the {len(arch['nodes'])} most connected of {arch['total']} source files. "
-                   "Tests and migrations are left out._\n\n")
+            yield (
+                f"_Showing the {len(arch['nodes'])} most connected of {arch['total']} {lang_label} source files. "
+                "Tests, configs, and migrations are left out._\n\n"
+            )
 
         routes = arch["routes"]
         if routes:

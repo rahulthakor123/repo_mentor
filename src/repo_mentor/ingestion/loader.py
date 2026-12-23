@@ -4,7 +4,9 @@ from repo_mentor.config import settings
 from repo_mentor.ingestion.filters import should_skip
 
 LANGUAGES = {
-    ".py": "python", ".js": "javascript", ".ts": "typescript",
+    ".py": "python", ".js": "javascript", ".jsx": "javascript",
+    ".mjs": "javascript", ".cjs": "javascript",
+    ".ts": "typescript", ".tsx": "typescript",
     ".java": "java", ".go": "go", ".rs": "rust", ".cpp": "cpp",
     ".c": "c", ".md": "markdown", ".json": "json", ".yml": "yaml",
     ".yaml": "yaml", ".toml": "toml", ".txt": "text", ".html": "html",
