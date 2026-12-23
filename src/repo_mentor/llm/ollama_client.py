@@ -79,6 +79,11 @@ def format_ollama_error(exc: Exception) -> str:
         return f"Ollama error ({code}): {exc}"
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return "Timed out waiting for Ollama. The host machine may be busy or offline."
+    if "not configured" in str(exc).lower():
+        return (
+            "OLLAMA_HOST is not set yet. Start Ollama and the tunnel on the host machine, "
+            "then set OLLAMA_HOST in Railway variables."
+        )
     return (
         "Could not reach the Ollama server. "
         "It may be offline right now — start Ollama and the tunnel, then click Refresh status."

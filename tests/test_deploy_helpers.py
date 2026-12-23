@@ -72,3 +72,19 @@ def test_ollama_proxy_allowlist_and_auth():
     assert not ollama_proxy.is_authorized(None, "tok")
     assert not ollama_proxy.is_authorized("Bearer wrong", "tok")
     assert ollama_proxy.is_authorized("Bearer tok", "tok")
+
+
+def test_empty_ollama_host_allows_import_and_init(monkeypatch):
+    from repo_mentor.indexing.embedder import OllamaEmbedder
+    from repo_mentor.llm.ollama_provider import OllamaProvider
+
+    monkeypatch.setattr(settings, "ollama_host", "")
+    embedder = OllamaEmbedder()
+    provider = OllamaProvider()
+    status = ollama_client.check_ollama_status()
+    assert not status["online"]
+    assert "OLLAMA_HOST" in status["error"]
+    with pytest.raises(ConnectionError, match="OLLAMA_HOST"):
+        embedder.embed(["hello"])
+    with pytest.raises(ConnectionError, match="OLLAMA_HOST"):
+        provider.generate("sys", "user")
